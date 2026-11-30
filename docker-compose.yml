@@ -47,6 +47,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
+      SERVER_AI_URL: ${SERVER_AI_URL:-http://server-ai:5000}
+      SERVER_AI_OPERATOR_TOKEN: ${SERVER_OPERATOR_TOKEN:-pbl4_server_ai_operator_token_2026_dev}
+      SERVER_AI_DEFAULT_VEHICLE_ID: ${SERVER_AI_DEFAULT_VEHICLE_ID:-}
+      SERVER_AI_TIMEOUT_MS: ${SERVER_AI_TIMEOUT_MS:-4000}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
       interval: 15s

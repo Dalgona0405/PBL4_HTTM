@@ -1,11 +1,14 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import { requireAuth } from '../../common/auth.middleware.js';
 import { UnauthorizedException } from '../../common/exceptions/index.js';
 import {
 	handleIngestTelemetry,
 	handleIngestBatchTelemetry,
 	handleCreateEdgeViolation,
 	handleEdgeHeartbeat,
+	handleGetCabinStatus,
+	handleSendCabinAction,
 } from './iot.controller.js';
 import { upload } from '../upload/upload.controller.js';
 
@@ -66,5 +69,11 @@ router.post(
 
 // 4. POST /api/v1/edge/heartbeat (P1 - Báo nhiệt độ CPU Pi 4, dung lượng thẻ nhớ mỗi 60s)
 router.post('/heartbeat', requireDeviceAuth, handleEdgeHeartbeat);
+
+// 5. GET /api/v1/iot/cabin-status (Driver / Dispatcher xem trạng thái buồng lái IoT trực tiếp từ server_ai)
+router.get('/cabin-status', requireAuth, handleGetCabinStatus);
+
+// 6. POST /api/v1/iot/cabin-action (Driver / Dispatcher gửi lệnh điều khiển buồng lái xuống Pi 4 + ESP32)
+router.post('/cabin-action', requireAuth, handleSendCabinAction);
 
 export default router;

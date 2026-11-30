@@ -1,4 +1,5 @@
 import * as iotService from './iot.service.js';
+import * as cabinControlService from './cabinControl.service.js';
 import { asyncHandler } from '../../common/middleware/index.js';
 
 export const handleIngestTelemetry = asyncHandler(async (req, res) => {
@@ -71,5 +72,24 @@ export const handleEdgeHeartbeat = asyncHandler(async (req, res) => {
 		success: true,
 		message: 'Cập nhật trạng thái sức khỏe thiết bị thành công.',
 		data: device,
+	});
+});
+
+export const handleGetCabinStatus = asyncHandler(async (req, res) => {
+	const data = await cabinControlService.getCabinStatus(req.user, req.query);
+	return res.json({
+		success: true,
+		data,
+	});
+});
+
+export const handleSendCabinAction = asyncHandler(async (req, res) => {
+	const data = await cabinControlService.sendCabinAction(req.user, req.body, {
+		ipAddress: req.ip,
+	});
+	return res.json({
+		success: true,
+		message: data.warning || `${data.label} thành công.`,
+		data,
 	});
 });
