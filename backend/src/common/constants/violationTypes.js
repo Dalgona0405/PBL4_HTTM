@@ -100,6 +100,7 @@ export const getViolationTypeByCode = (code) => {
 
 	if (
 		upper.includes('MICROSLEEP') ||
+		upper.includes('DROWSY') ||
 		upper.includes('EYES_CLOSED') ||
 		upper.includes('NGỦ GẬT') ||
 		upper.includes('BUON_NGU')
@@ -108,6 +109,8 @@ export const getViolationTypeByCode = (code) => {
 	}
 	if (
 		upper.includes('PHONE') ||
+		upper.includes('DISTRACT') ||
+		upper.includes('SMOK') ||
 		upper.includes('ĐIỆN THOẠI') ||
 		upper.includes('DIEN_THOAI')
 	) {
@@ -126,6 +129,9 @@ export const getViolationTypeByCode = (code) => {
 	}
 	if (
 		upper.includes('TAMPER') ||
+		upper.includes('CHE') ||
+		upper.includes('RÚT') ||
+		upper.includes('OCCLUD') ||
 		upper.includes('CAMERA') ||
 		upper.includes('SPEED') ||
 		upper.includes('TỐC ĐỘ') ||
