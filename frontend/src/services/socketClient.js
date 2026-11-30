@@ -8,6 +8,8 @@ export const SOCKET_EVENTS = {
   SCORE_CHANGED: "driver:score_changed",
   DEVICE_HEALTH: "device:health",
   DISPATCH_REST_STOP: "dispatch:rest_stop",
+  CABIN_ACTION: "cabin:action",
+  CABIN_SOS: "cabin:sos",
 };
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
@@ -82,6 +84,24 @@ class SocketService {
 
       this.socket.on(SOCKET_EVENTS.DISPATCH_REST_STOP, (payload) => {
         this.storeActionsRef?.handleRestDispatchSocket(payload);
+      });
+
+      this.socket.on(SOCKET_EVENTS.CABIN_SOS, (payload) => {
+        toast.error(
+          payload?.message ||
+            `🆘 KHẨN CẤP SOS: Tài xế ${payload?.actor_name || "Buồng lái"} (${payload?.bien_so_xe || "Xe IoT"}) vừa nhấn SOS!`,
+          { duration: 10000 },
+        );
+        this.storeActionsRef?.syncFleetData();
+      });
+
+      this.socket.on(SOCKET_EVENTS.CABIN_ACTION, (payload) => {
+        if (payload?.action && payload.action !== "SOS") {
+          toast(
+            `🎛️ Buồng lái ${payload.bien_so_xe || "IoT"}: ${payload.label || payload.action}`,
+            { icon: "📡", duration: 4000 },
+          );
+        }
       });
     } else {
       this.isConnected = true;

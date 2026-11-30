@@ -49,6 +49,18 @@ class MobileSocketService {
         callbacks.onRestStopDispatch?.(data);
       }
     });
+
+    this.socket.on("cabin:action", (data) => {
+      if (!data?.driver_id || Number(data.driver_id) === Number(driverId)) {
+        callbacks.onCabinAction?.(data);
+      }
+    });
+
+    this.socket.on("cabin:sos", (data) => {
+      if (!data?.driver_id || Number(data.driver_id) === Number(driverId)) {
+        callbacks.onCabinAction?.(data);
+      }
+    });
   }
 
   disconnect() {

@@ -28,6 +28,18 @@ export default function App() {
   const [scoreLogs, setScoreLogs] = useState([]);
   const [violations, setViolations] = useState([]);
   const [restDispatch, setRestDispatch] = useState(null);
+  const [cabinStatus, setCabinStatus] = useState(null);
+
+  const loadCabinStatus = async () => {
+    try {
+      const status = await driverDataService.getCabinStatus();
+      setCabinStatus(status);
+      return status;
+    } catch (err) {
+      console.warn("Load cabin status error:", err?.message || err);
+      return null;
+    }
+  };
 
   const loadDashboard = async () => {
     try {
@@ -37,6 +49,7 @@ export default function App() {
       setBiometricProfile(data.biometricProfile);
       setScoreLogs(data.scoreLogs);
       setViolations(data.violations);
+      loadCabinStatus();
     } catch (err) {
       console.warn("Load dashboard error:", err?.message || err);
     }
@@ -112,6 +125,9 @@ export default function App() {
       onShiftUpdated: () => {
         loadDashboard();
       },
+      onCabinAction: () => {
+        loadCabinStatus();
+      },
       onRestStopDispatch: (data) => {
         setRestDispatch(data);
         setActiveTab("TRIP");
@@ -144,6 +160,13 @@ export default function App() {
     setViolations([]);
     setScoreLogs([]);
     setRestDispatch(null);
+    setCabinStatus(null);
+  };
+
+  const handleCabinAction = async (action, detail = {}) => {
+    const result = await driverDataService.sendCabinAction(action, detail);
+    await loadCabinStatus();
+    return result;
   };
 
   const handleLogin = async (username, password, consent) => {
@@ -259,7 +282,10 @@ export default function App() {
                 shift={shift}
                 isOfflineMode={isOfflineMode}
                 restDispatch={restDispatch}
+                cabinStatus={cabinStatus}
                 onClearRestDispatch={() => setRestDispatch(null)}
+                onRefreshCabinStatus={loadCabinStatus}
+                onCabinAction={handleCabinAction}
                 onRespondShift={handleRespondShift}
                 onCompleteCalibration={handleCompleteCalibration}
                 onToggleRest={handleToggleRest}

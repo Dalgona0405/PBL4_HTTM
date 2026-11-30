@@ -9,9 +9,12 @@ export default function CalibrationModal({
   onClose,
   isOfflineMode,
   driverName,
+  cabinStatus = null,
   onFinishCalibration,
 }) {
   const [scanning, setScanning] = useState(false);
+  const piConnected = Boolean(cabinStatus?.connected);
+  const serverAiVehicle = cabinStatus?.server_ai_vehicle_id;
 
   const handleStartScan = () => {
     setScanning(true);
@@ -60,8 +63,9 @@ export default function CalibrationModal({
             <View style={styles.onlineBanner}>
               <Sparkles size={16} color="#34d399" />
               <Text style={styles.onlineText}>
-                Kết nối Cloud 4G sẵn sàng: Xác thực thực thể sống (Liveness) &
-                cá nhân hóa ngưỡng mắt `ear_baseline`.
+                {piConnected
+                  ? `Camera IR Pi 4 (${serverAiVehicle || "Edge"}) đang trực tuyến: Sau khi chụp sẽ tự gửi lệnh CALIBRATE_LOCK & đồng bộ ear_baseline.`
+                  : "Kết nối Cloud 4G sẵn sàng: Xác thực thực thể sống (Liveness) & cá nhân hóa ngưỡng mắt ear_baseline."}
               </Text>
             </View>
           )}

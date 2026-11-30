@@ -14,7 +14,7 @@ import {
   X,
   XCircle,
 } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -32,13 +32,17 @@ import AppButton from "../../components/common/AppButton";
 import AppCard from "../../components/common/AppCard";
 import StatusBadge from "../../components/common/StatusBadge";
 import driverDataService from "../../services/driverDataService";
+import CabinControlCard from "./CabinControlCard";
 import CalibrationModal from "./CalibrationModal";
 
 export default function TripScreen({
   shift,
   isOfflineMode,
   restDispatch,
+  cabinStatus,
   onClearRestDispatch,
+  onRefreshCabinStatus,
+  onCabinAction,
   onRespondShift,
   onCompleteCalibration,
   onToggleRest,
@@ -52,6 +56,15 @@ export default function TripScreen({
   const [coDrivers, setCoDrivers] = useState([]);
   const [loadingCoDrivers, setLoadingCoDrivers] = useState(false);
   const [selectedCoDriver, setSelectedCoDriver] = useState(null);
+
+  useEffect(() => {
+    if (!shift || isOfflineMode || !onRefreshCabinStatus) return;
+    onRefreshCabinStatus();
+    const timer = setInterval(() => {
+      onRefreshCabinStatus();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [shift?.id, shift?.trip_status, isOfflineMode]);
 
   const handleFinishCalibration = async () => {
     setShowCalibModal(false);
@@ -121,6 +134,13 @@ export default function TripScreen({
             Hệ thống sẽ tự động thông báo ngay khi Điều phối viên xếp lịch mới.
           </Text>
         </AppCard>
+        <CabinControlCard
+          cabinStatus={cabinStatus}
+          hasActiveVehicle={false}
+          isOfflineMode={isOfflineMode}
+          onRefresh={onRefreshCabinStatus}
+          onCabinAction={onCabinAction}
+        />
       </ScrollView>
     );
   }
@@ -283,6 +303,15 @@ export default function TripScreen({
         </AppCard>
       )}
 
+      {/* BẢNG ĐIỀU KHIỂN BUỒNG LÁI IOT 2 CHIỀU (PI 4 + ESP32) */}
+      <CabinControlCard
+        cabinStatus={cabinStatus}
+        hasActiveVehicle={true}
+        isOfflineMode={isOfflineMode}
+        onRefresh={onRefreshCabinStatus}
+        onCabinAction={onCabinAction}
+      />
+
       {/* BẢNG ĐIỀU KHIỂN THAO TÁC CHUYẾN ĐI (FR_5.2 & FR_5.3) */}
       <AppCard>
         <Text style={styles.sectionTitle}>Thao tác Vận hành Ca & Chuyến đi</Text>
@@ -361,6 +390,7 @@ export default function TripScreen({
         onClose={() => setShowCalibModal(false)}
         isOfflineMode={isOfflineMode}
         driverName={shift.active_driver_name}
+        cabinStatus={cabinStatus}
         onFinishCalibration={handleFinishCalibration}
       />
 

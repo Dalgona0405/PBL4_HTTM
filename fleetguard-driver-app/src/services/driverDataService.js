@@ -499,6 +499,9 @@ export const driverDataService = {
       if (trip?.id) {
         driverState.currentShift.trip_id = trip.id;
       }
+      await this.sendCabinAction("CALIBRATE_LOCK", {
+        reason: "Hiệu chuẩn đầu ca từ ứng dụng tài xế",
+      }).catch(() => null);
     }
     driverState.currentShift.trip_status = "IN_PROGRESS";
     driverState.currentShift.calibration_mode = isOfflineMode
@@ -519,6 +522,15 @@ export const driverDataService = {
         method: "PATCH",
         body: JSON.stringify({ trang_thai: nextStatus }),
       });
+      await this.sendCabinAction(
+        nextStatus === "RESTING" ? "REST_BREAK_START" : "REST_BREAK_END",
+        {
+          reason:
+            nextStatus === "RESTING"
+              ? "Tài xế tạm dừng nghỉ tại trạm"
+              : "Tài xế tiếp tục hành trình",
+        },
+      ).catch(() => null);
     }
 
     driverState.currentShift.trip_status = nextStatus;
@@ -665,7 +677,30 @@ export const driverDataService = {
     return { success: true };
   },
 
-  // 11. LẤY TOKEN HIỆN TẠI ĐỂ KẾT NỐI SOCKET.IO
+  // 11. ĐIỀU KHIỂN BUỒNG LÁI IOT 2 CHIỀU QUA BACKEND PROXY -> SERVER_AI
+  async getCabinStatus(params = {}) {
+    if (!authToken) return null;
+    const qs = new URLSearchParams();
+    if (params.vehicleId) qs.set("vehicleId", String(params.vehicleId));
+    if (params.deviceCode) qs.set("deviceCode", String(params.deviceCode));
+    if (params.bienSo) qs.set("bienSo", String(params.bienSo));
+    const query = qs.toString();
+    return await apiRequest(
+      query ? `/iot/cabin-status?${query}` : "/iot/cabin-status",
+    );
+  },
+
+  async sendCabinAction(action, detail = {}) {
+    if (!authToken) {
+      throw new Error("Vui lòng đăng nhập để gửi lệnh điều khiển buồng lái IoT.");
+    }
+    return await apiRequest("/iot/cabin-action", {
+      method: "POST",
+      body: JSON.stringify({ action, detail }),
+    });
+  },
+
+  // 12. LẤY TOKEN HIỆN TẠI ĐỂ KẾT NỐI SOCKET.IO
   getAuthToken() {
     return authToken;
   },
