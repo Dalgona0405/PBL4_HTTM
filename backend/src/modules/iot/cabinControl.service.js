@@ -21,7 +21,25 @@ export const ALLOWED_CABIN_ACTIONS = Object.freeze([
 	'SOS',
 ]);
 
+export const DISPATCHER_ONLY_CABIN_ACTIONS = Object.freeze([
+	'MODE_AUTO',
+	'MODE_PAUSE_30M',
+	'MODE_REST_OFF',
+]);
+
+export const DRIVER_ALLOWED_CABIN_ACTIONS = Object.freeze([
+	'MUTE_ALERT',
+	'DISMISS_DROWSY_ALARM',
+	'ACK_AWAKE',
+	'REST_BREAK_START',
+	'REST_BREAK_END',
+	'CALIBRATE_LOCK',
+	'SOS',
+]);
+
 const ALLOWED_ACTION_SET = new Set(ALLOWED_CABIN_ACTIONS);
+const DRIVER_ALLOWED_ACTION_SET = new Set(DRIVER_ALLOWED_CABIN_ACTIONS);
+const CALIBRATION_START_GRACE_MS = 5 * 60 * 1000;
 
 export const CABIN_ACTION_LABELS = Object.freeze({
 	MUTE_ALERT: 'Tắt tiếng cảnh báo buồng lái',
@@ -128,6 +146,7 @@ const buildDefaultCabinPayload = ({
 	serverAiVehicleId = null,
 	vehicleStatus = 'OFFLINE',
 	context = {},
+	allowedActions = ALLOWED_CABIN_ACTIONS,
 	errorMessage = null,
 } = {}) => ({
 	server_ai_reachable: serverAiReachable,
@@ -149,7 +168,7 @@ const buildDefaultCabinPayload = ({
 	pi: {},
 	remote_config: {},
 	recent_events: [],
-	allowed_actions: ALLOWED_CABIN_ACTIONS,
+	allowed_actions: allowedActions,
 	...(errorMessage ? { error_message: errorMessage } : {}),
 });
 
@@ -430,6 +449,10 @@ export const createCabinControlService = ({
 
 	const getCabinStatus = async (reqUser, query = {}) => {
 		const context = await resolveCabinContext(reqUser, query);
+		const allowedActions =
+			context.role === 'DRIVER'
+				? DRIVER_ALLOWED_CABIN_ACTIONS
+				: ALLOWED_CABIN_ACTIONS;
 
 		if (!context.hasActiveVehicle) {
 			return buildDefaultCabinPayload({
@@ -438,6 +461,7 @@ export const createCabinControlService = ({
 				serverAiVehicleId: null,
 				vehicleStatus: 'NO_ACTIVE_TRIP',
 				context,
+				allowedActions,
 				errorMessage: 'Hiện chưa có chuyến đi hoặc ca trực đang hoạt động.',
 			});
 		}
@@ -463,6 +487,7 @@ export const createCabinControlService = ({
 						statusPayload?.vehicle_id || serverAiVehicleId,
 					vehicleStatus,
 					context,
+					allowedActions,
 				}),
 				last_seen: statusPayload?.last_seen ?? null,
 				camera: statusPayload?.camera || {},
@@ -486,6 +511,7 @@ export const createCabinControlService = ({
 				serverAiVehicleId,
 				vehicleStatus: 'OFFLINE',
 				context,
+				allowedActions,
 				errorMessage:
 					'Không thể kết nối tới Server AI buồng lái (có thể đang khởi động hoặc ngoại tuyến).',
 			});
@@ -501,6 +527,31 @@ export const createCabinControlService = ({
 		}
 
 		const context = await resolveCabinContext(reqUser, body);
+
+		if (context.role === 'DRIVER') {
+			if (!DRIVER_ALLOWED_ACTION_SET.has(action)) {
+				throw new ForbiddenException(
+					`Tài xế không có quyền thực hiện lệnh '${action}'. Chỉ Điều phối viên hoặc Quản trị viên mới được thay đổi chế độ giám sát AI.`,
+				);
+			}
+			if (
+				action === 'CALIBRATE_LOCK' &&
+				context.trip?.trangThai === 'IN_PROGRESS'
+			) {
+				const startedAtMs = context.trip.thoiGianBatDau
+					? new Date(context.trip.thoiGianBatDau).getTime()
+					: null;
+				if (
+					startedAtMs !== null &&
+					Number.isFinite(startedAtMs) &&
+					Date.now() - startedAtMs > CALIBRATION_START_GRACE_MS
+				) {
+					throw new ForbiddenException(
+						'Chỉ được hiệu chuẩn khuôn mặt trước khi khởi hành, ngay đầu chuyến hoặc khi xe đang dừng nghỉ (RESTING).',
+					);
+				}
+			}
+		}
 
 		if (!context.hasActiveVehicle && action !== 'SOS') {
 			throw new BadRequestException(

@@ -13,7 +13,6 @@ import {
   Truck,
   Users,
   X,
-  Zap,
 } from "lucide-react";
 import { useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -34,12 +33,6 @@ const MainLayout = () => {
     socketStatus,
     activeAlert,
     dismissAlert,
-    syncFleetData,
-    setSocketStatus,
-    handleTelemetrySocket,
-    handleNewViolationSocket,
-    handleDeviceHealthSocket,
-    tickRealtimeTelemetry,
   } = useFleetStore();
 
   useEffect(() => {
@@ -65,12 +58,6 @@ const MainLayout = () => {
     socketClient.disconnect();
     logout();
     navigate("/login");
-  };
-
-  const handleSimulateSocketAlert = () => {
-    socketClient.emitSimulatedViolation({
-      handleNewViolationSocket,
-    });
   };
 
   const isActive = (path) => {
@@ -277,16 +264,6 @@ const MainLayout = () => {
               <Radio className="h-3.5 w-3.5 animate-pulse" />
               <span>Socket.io: {socketStatus}</span>
             </div>
-
-            {/* NÚT BẤM GIẢ LẬP SỰ KIỆN SOCKET `violation:new` KHI DEMO */}
-            <button
-              onClick={handleSimulateSocketAlert}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 shadow-sm transition-all hover:bg-rose-600 hover:text-white active:scale-95"
-              title="Bắn thử sự kiện Socket.io violation:new"
-            >
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Test Báo động Socket</span>
-            </button>
 
             <NotificationBell />
 

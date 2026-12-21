@@ -12,10 +12,21 @@ export const formatTrip = (t) => {
 	const isDanger = t.violations?.some((v) =>
 		['CONFIRMED', 'PENDING_MANUAL_REVIEW'].includes(v.trangThai),
 	);
+	const expectedEnd = t.shift?.thoiGianKetThucDuKien || null;
+	const isActiveStatus = ['IN_PROGRESS', 'RESTING'].includes(t.trangThai);
+	const overdueMs =
+		isActiveStatus && expectedEnd
+			? Date.now() - new Date(expectedEnd).getTime()
+			: 0;
+	const isOverdue = overdueMs > 0;
+	const overdueMinutes = isOverdue ? Math.floor(overdueMs / 60000) : 0;
 
 	return {
 		...t,
 		shift_id: t.shiftId,
+		shift_end_expected: expectedEnd,
+		is_overdue: isOverdue,
+		overdue_minutes: overdueMinutes,
 		active_driver_id: t.driverId,
 		driver_id: t.driverId,
 		vehicle_id: t.vehicleId,
@@ -31,18 +42,11 @@ export const formatTrip = (t) => {
 					vi_do_gps: latestLog.viDo,
 					kinh_do_gps: latestLog.kinhDo,
 					toc_do_kmh: latestLog.tocDo,
-					co2_ppm: latestLog.co2Level || 680,
+					co2_ppm: latestLog.co2Level ?? null,
 					marker_color: isDanger ? 'RED' : 'GREEN',
 					thoi_gian_ghi_nhan: latestLog.thoiGianGhiNhan,
 				}
-			: {
-					vi_do_gps: 16.0544,
-					kinh_do_gps: 108.2022,
-					toc_do_kmh: 60.0,
-					co2_ppm: 680,
-					marker_color: isDanger ? 'RED' : 'GREEN',
-					thoi_gian_ghi_nhan: new Date(),
-				},
+			: null,
 	};
 };
 
@@ -57,6 +61,7 @@ export const getAllTrips = async ({ driverId, status } = {}) => {
 			driver: { include: { user: true } },
 			vehicle: { include: { iotDevice: true } },
 			route: true,
+			shift: true,
 			violations: true,
 			logs: { take: 1, orderBy: { thoiGianGhiNhan: 'desc' } },
 		},
@@ -77,6 +82,7 @@ export const getDriverActiveTrip = async (driverId) => {
 			driver: { include: { user: true } },
 			vehicle: { include: { iotDevice: true } },
 			route: true,
+			shift: true,
 			violations: true,
 			logs: { take: 1, orderBy: { thoiGianGhiNhan: 'desc' } },
 		},
@@ -93,6 +99,7 @@ export const getDriverActiveTrip = async (driverId) => {
 			driver: { include: { user: true } },
 			vehicle: { include: { iotDevice: true } },
 			route: true,
+			shift: true,
 			violations: true,
 			logs: { take: 1, orderBy: { thoiGianGhiNhan: 'desc' } },
 		},
@@ -109,6 +116,7 @@ export const getTripById = async (id) => {
 			driver: { include: { user: true } },
 			vehicle: { include: { iotDevice: true } },
 			route: true,
+			shift: true,
 			violations: true,
 			logs: { take: 1, orderBy: { thoiGianGhiNhan: 'desc' } },
 		},
@@ -157,7 +165,7 @@ export const createTrip = async ({ driverId, vehicleId, routeId, shiftId }) => {
 	return formatTrip(trip);
 };
 
-export const updateTripStatus = async (id, trangThai) => {
+export const updateTripStatus = async (id, trangThai, options = {}) => {
 	const tripId = parseInt(id, 10);
 	const trip = await prisma.trip.findUnique({ where: { id: tripId } });
 	if (!trip) throw new NotFoundException('Chuyến xe không tồn tại.');
@@ -223,9 +231,34 @@ export const updateTripStatus = async (id, trangThai) => {
 				driver: { include: { user: true } },
 				vehicle: { include: { iotDevice: true } },
 				route: true,
+				shift: true,
 			},
 		});
 	});
+
+	const actorRole = String(options.actor?.role || '').toUpperCase();
+	if (
+		(trangThai === 'COMPLETED' || trangThai === 'CANCELLED') &&
+		['ADMIN', 'MANAGER', 'DISPATCHER'].includes(actorRole)
+	) {
+		await logAuditAction({
+			userId: options.actor.id,
+			userName: options.actor.hoTen || options.actor.username,
+			actorType: 'USER',
+			hanhDong:
+				trangThai === 'COMPLETED' ? 'FORCE_COMPLETE_TRIP' : 'FORCE_CANCEL_TRIP',
+			doiTuongLoai: 'trip',
+			doiTuongId: String(tripId),
+			giaTriTruoc: { trang_thai: trip.trangThai, shift_id: trip.shiftId },
+			giaTriSau: {
+				trang_thai: trangThai,
+				thoi_gian_ket_thuc: updatedTrip.thoiGianKetThuc,
+			},
+			lyDo:
+				options.reason ||
+				'Điều phối viên chủ động kết thúc chuyến hộ tài xế',
+		});
+	}
 
 	let rewardScoreChange = null;
 	if (trangThai === 'COMPLETED') {

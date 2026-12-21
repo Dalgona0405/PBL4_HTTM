@@ -29,7 +29,21 @@ export default function TripsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    const syncTripsData = async () => {
+      const [shiftList, tripList] = await Promise.all([
+        dataService.getShifts(),
+        dataService.getTrips(),
+      ]);
+      if (!cancelled) {
+        setShifts([...(shiftList || [])]);
+        setTrips([...(tripList || [])]);
+      }
+    };
+    syncTripsData();
+    return () => {
+      cancelled = true;
+    };
   }, [storeVehicles]);
 
   const handleAddShift = async (newShift) => {
@@ -68,6 +82,21 @@ export default function TripsPage() {
     }
   };
 
+  const handleCompleteTrip = async (trip, reason) => {
+    try {
+      await dataService.completeTrip(trip.id, reason);
+      await loadData();
+      await syncFleetData();
+      toast.success(
+        `Đã kết thúc Chuyến #${trip.id} và giải phóng xe ${trip.vehicle?.bien_so_xe || ""}!`,
+        { icon: "🏁" },
+      );
+    } catch (err) {
+      toast.error(err.message || "Không thể kết thúc chuyến đi!");
+      throw err;
+    }
+  };
+
   return (
     <div className="animate-fade-in-up space-y-6 font-sans">
       <TripsHeader
@@ -85,7 +114,7 @@ export default function TripsPage() {
           onSwitchToTripTab={() => setActiveTab("TRIPS")}
         />
       ) : (
-        <RealTripsTable trips={trips} />
+        <RealTripsTable trips={trips} onCompleteTrip={handleCompleteTrip} />
       )}
 
       <CreateShiftModal
@@ -95,15 +124,18 @@ export default function TripsPage() {
         shifts={shifts}
       />
 
-      <ShiftDetailModal
-        isOpen={Boolean(selectedShift)}
-        onClose={() => setSelectedShift(null)}
-        shift={selectedShift}
-        existingShifts={shifts}
-        onUpdateShift={handleUpdateShift}
-        onDeleteShift={handleDeleteShift}
-        onSwitchToTripTab={() => setActiveTab("TRIPS")}
-      />
+      {selectedShift && (
+        <ShiftDetailModal
+          key={selectedShift.id}
+          isOpen={true}
+          onClose={() => setSelectedShift(null)}
+          shift={selectedShift}
+          existingShifts={shifts}
+          onUpdateShift={handleUpdateShift}
+          onDeleteShift={handleDeleteShift}
+          onSwitchToTripTab={() => setActiveTab("TRIPS")}
+        />
+      )}
     </div>
   );
 }

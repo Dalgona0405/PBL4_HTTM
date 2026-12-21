@@ -10,9 +10,9 @@ export const VIOLATION_TYPES = {
 		default_penalty: 10,
 		muc_do_nghiem_trong: 'CRITICAL',
 		need_video: true,
-		dieuKien: 'YOLO26 báo eye_closed liên tục >= 1.5s hoặc head_down >= 1.0s',
+		dieuKien: 'YOLO + BlazeFace trên Pi 4 báo mắt nhắm liên tục >= 2.0s (kích hoạt leo thang 3 lần)',
 		xuLyOffline:
-			'Kích Relay hú còi khẩn cấp + DFPlayer phát 0001_microsleep.mp3; cắt video 10s',
+			'ESP32 #1 phát giọng nói & còi đánh thức qua Loa I2S MAX98357A (< 5ms); Pi 4 gom burst 10s gửi Server AI ghép MP4',
 		description:
 			'YOLO26 phát hiện mắt nhắm liên tục >= 1.8s. Kích hoạt còi báo động khẩn cấp.',
 	},
@@ -28,7 +28,8 @@ export const VIOLATION_TYPES = {
 		muc_do_nghiem_trong: 'MEDIUM',
 		need_video: false,
 		dieuKien: 'Cửa sổ trượt: 3 lần yawn (>= 1.5s) trong 5 phút',
-		xuLyOffline: 'DFPlayer phát 0002_fatigue_rest.mp3 nhắc tìm trạm nghỉ gần nhất',
+		xuLyOffline:
+			'ESP32 #1 phát giọng nhắc nghỉ ngơi qua Loa I2S MAX98357A và đề xuất trạm dừng gần nhất',
 		description:
 			'Phát hiện ngáp mệt mỏi liên tục trong 5 phút. Gợi ý trạm dừng chân gần nhất.',
 	},
@@ -45,26 +46,27 @@ export const VIOLATION_TYPES = {
 		need_video: false,
 		dieuKien:
 			'Cảm biến MQ-135 đo nồng độ CO2 buồng lái > 1200 ppm kéo dài quá 5 phút',
-		xuLyOffline: 'DFPlayer phát 0003_open_window.mp3 nhắc mở cửa lấy gió ngoài',
+		xuLyOffline:
+			'ESP32 #1 phát giọng nhắc mở cửa lấy gió ngoài qua Loa I2S MAX98357A khi MQ-135 vượt ngưỡng',
 		description:
 			'Cảm biến MQ-135 ghi nhận nồng độ CO2 cabin vượt ngưỡng (> 1200 ppm), nguy cơ gây buồn ngủ.',
 	},
 	PHONE_DISTRACTION: {
 		id: 4,
 		code: 'PHONE_DISTRACTION',
-		name: 'Dùng điện thoại khi lái xe',
-		label: 'Dùng điện thoại',
+		name: 'Mất tập trung / Dùng điện thoại',
+		label: 'Mất tập trung / Dùng ĐT',
 		icon: '📱',
 		color: '#f97316',
 		defaultPoints: 5,
 		default_penalty: 5,
 		muc_do_nghiem_trong: 'MEDIUM',
 		need_video: true,
-		dieuKien: 'YOLO26 báo phone_use hoặc looking_away liên tục > 3.0s',
+		dieuKien: 'Pi 4 phát hiện tài xế dùng điện thoại hoặc quay đầu mất tập trung kéo dài',
 		xuLyOffline:
-			'DFPlayer phát 0004_focus_driving.mp3 nhắc tập trung lái xe, cắt video 10s',
+			'ESP32 #1 phát giọng nhắc tập trung lái xe qua Loa I2S MAX98357A; Pi 4 gom burst 10s gửi Server AI',
 		description:
-			'YOLO26 phát hiện tài xế cầm điện thoại khi đang điều khiển phương tiện.',
+			'Phát hiện tài xế sử dụng điện thoại hoặc quay đầu mất tập trung khi đang điều khiển phương tiện.',
 	},
 	DEVICE_TAMPERING: {
 		id: 5,
@@ -78,9 +80,9 @@ export const VIOLATION_TYPES = {
 		muc_do_nghiem_trong: 'CRITICAL',
 		need_video: false,
 		dieuKien:
-			'Khung hình tối đen > 15s hoặc mất kết nối Camera USB/UART khi xe chạy > 5km/h',
+			'Mất tín hiệu Camera IP RTSP (eth0) hoặc che khuất thiết bị giám sát khi xe đang vận hành',
 		xuLyOffline:
-			'DFPlayer phát 0005_device_tamper.mp3 hoặc ESP32 tự kích Relay còi cảnh báo',
+			'ESP32 #1 phát cảnh báo qua Loa I2S MAX98357A; ESP32 #2 bật Wi-Fi Survival Bridge nếu Pi 4 mất kết nối >= 3.5s',
 		description:
 			'Phát hiện hành vi che khuất camera hoặc can thiệp phần cứng giám sát khi xe đang chạy.',
 	},

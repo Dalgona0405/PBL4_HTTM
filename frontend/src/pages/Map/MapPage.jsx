@@ -22,12 +22,99 @@ export default function MapPage() {
   const [showVideoModal, setShowVideoModal] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [nearbyStops, setNearbyStops] = useState([]);
-  const [selectedStop, setSelectedStop] = useState(null);
-  const [loadingStops, setLoadingStops] = useState(false);
+  const [stopsState, setStopsState] = useState({
+    vehicleId: null,
+    items: [],
+    selected: null,
+  });
   const [isPickingPin, setIsPickingPin] = useState(false);
   const [dispatching, setDispatching] = useState(false);
+  const [cabinState, setCabinState] = useState({ vehicleId: null, data: null });
+  const [refreshingCabin, setRefreshingCabin] = useState(false);
+  const [busyCabinAction, setBusyCabinAction] = useState(null);
   const mapInstanceRef = useRef(null);
+  const selectedVehicleRef = useRef(selectedVehicle);
+
+  const selectedVehicleId = selectedVehicle?.id ?? null;
+  const hasSelectedCoords = Boolean(
+    selectedVehicle?.lat && selectedVehicle?.lng,
+  );
+
+  useEffect(() => {
+    selectedVehicleRef.current = selectedVehicle;
+  });
+
+  // Tải trạng thái buồng lái IoT thật từ Backend proxy -> server_ai -> Pi 4 / ESP32
+  useEffect(() => {
+    if (!selectedVehicleId) {
+      return;
+    }
+
+    let cancelled = false;
+    dataService
+      .getCabinStatus({ vehicleId: selectedVehicleId })
+      .then((res) => {
+        if (!cancelled) {
+          setCabinState({ vehicleId: selectedVehicleId, data: res });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCabinState({ vehicleId: selectedVehicleId, data: null });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedVehicleId]);
+
+  const cabinStatus =
+    cabinState.vehicleId === selectedVehicleId ? cabinState.data : null;
+  const loadingCabin = Boolean(
+    selectedVehicleId &&
+      (refreshingCabin || cabinState.vehicleId !== selectedVehicleId),
+  );
+
+  const handleRefreshCabin = async () => {
+    if (!selectedVehicleId) return;
+    setRefreshingCabin(true);
+    try {
+      const res = await dataService.getCabinStatus({
+        vehicleId: selectedVehicleId,
+      });
+      setCabinState({ vehicleId: selectedVehicleId, data: res });
+    } catch {
+      setCabinState({ vehicleId: selectedVehicleId, data: null });
+    } finally {
+      setRefreshingCabin(false);
+    }
+  };
+
+  const handleSendCabinAction = async (action, detail = {}) => {
+    if (!selectedVehicleId || busyCabinAction) return;
+    setBusyCabinAction(action);
+    try {
+      const res = await dataService.sendCabinAction({
+        vehicleId: selectedVehicleId,
+        action,
+        detail,
+      });
+      if (res?.warning) {
+        toast(res.warning, { icon: "⚠️", duration: 4500 });
+      } else {
+        toast.success(
+          `${res?.label || action} thành công${res?.command_id ? ` (#${res.command_id})` : ""}!`,
+          { icon: "🎛️" },
+        );
+      }
+      await handleRefreshCabin();
+    } catch (err) {
+      toast.error(err?.message || "Không thể gửi lệnh điều khiển buồng lái.");
+    } finally {
+      setBusyCabinAction(null);
+    }
+  };
 
   // Đồng hồ 1s tính đếm ngược thực tế theo restDeadlineAt
   useEffect(() => {
@@ -37,33 +124,35 @@ export default function MapPage() {
 
   // Tự động tìm Top 3 trạm dừng/xăng dầu gần tọa độ xe hiện tại (Overpass + fallback DB)
   useEffect(() => {
-    if (!selectedVehicle?.lat || !selectedVehicle?.lng) {
-      setNearbyStops([]);
-      setSelectedStop(null);
+    if (!selectedVehicleId || !hasSelectedCoords) {
       return;
     }
 
+    const v = selectedVehicleRef.current;
+    if (!v?.lat || !v?.lng) return;
+
     let cancelled = false;
-    setLoadingStops(true);
-    setIsPickingPin(false);
 
     dataService
       .getNearbyRestStops({
-        lat: selectedVehicle.lat,
-        lng: selectedVehicle.lng,
-        vehicleId: selectedVehicle.id,
-        routeId: selectedVehicle.route_id || undefined,
+        lat: v.lat,
+        lng: v.lng,
+        vehicleId: selectedVehicleId,
+        routeId: v.route_id || undefined,
         limit: 3,
       })
       .then((res) => {
         if (cancelled) return;
         const stops = res?.stops || [];
-        setNearbyStops(stops);
-        setSelectedStop(stops[0] || null);
+        setStopsState({
+          vehicleId: selectedVehicleId,
+          items: stops,
+          selected: stops[0] || null,
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        const fb = selectedVehicle?.nearestRestStop;
+        const fb = selectedVehicleRef.current?.nearestRestStop;
         const fallbackList = fb?.lat
           ? [
               {
@@ -78,17 +167,31 @@ export default function MapPage() {
               },
             ]
           : [];
-        setNearbyStops(fallbackList);
-        setSelectedStop(fallbackList[0] || null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingStops(false);
+        setStopsState({
+          vehicleId: selectedVehicleId,
+          items: fallbackList,
+          selected: fallbackList[0] || null,
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [selectedVehicle?.id]);
+  }, [selectedVehicleId, hasSelectedCoords]);
+
+  const nearbyStops =
+    hasSelectedCoords && stopsState.vehicleId === selectedVehicleId
+      ? stopsState.items
+      : [];
+  const selectedStop =
+    hasSelectedCoords && stopsState.vehicleId === selectedVehicleId
+      ? stopsState.selected
+      : null;
+  const loadingStops = Boolean(
+    selectedVehicleId &&
+      hasSelectedCoords &&
+      stopsState.vehicleId !== selectedVehicleId,
+  );
 
   const countdownInfo = useMemo(() => {
     if (selectedVehicle?.trip_status === "RESTING") {
@@ -125,6 +228,7 @@ export default function MapPage() {
   }, [selectedVehicle, nowMs]);
 
   const handleSelectVehicle = (vehicle) => {
+    setIsPickingPin(false);
     setSelectedVehicle(vehicle);
     if (mapInstanceRef.current && vehicle?.lat && vehicle?.lng) {
       mapInstanceRef.current.flyTo([vehicle.lat, vehicle.lng], 13.5, {
@@ -145,11 +249,16 @@ export default function MapPage() {
       distanceKm: null,
       source: "MANUAL_PIN",
     };
-    setNearbyStops((prev) => [
-      manualStop,
-      ...prev.filter((s) => s.id !== "manual-pin"),
-    ]);
-    setSelectedStop(manualStop);
+    setStopsState((prev) => ({
+      vehicleId: selectedVehicleId,
+      items: [
+        manualStop,
+        ...(prev.vehicleId === selectedVehicleId ? prev.items : []).filter(
+          (s) => s.id !== "manual-pin",
+        ),
+      ],
+      selected: manualStop,
+    }));
     setIsPickingPin(false);
     toast.success("Đã chọn điểm dừng tùy chỉnh trên bản đồ!", { icon: "📍" });
   };
@@ -223,7 +332,7 @@ export default function MapPage() {
             ></span>
           </span>
           <span>
-            {isSimulating ? "Socket Telemetry: LIVE" : "Tạm dừng giả lập"}
+            {isSimulating ? "Socket Telemetry: LIVE" : "Tạm dừng cập nhật LIVE"}
           </span>
         </button>
       </div>
@@ -245,7 +354,13 @@ export default function MapPage() {
           countdownInfo={countdownInfo}
           nearbyStops={nearbyStops}
           selectedStop={selectedStop}
-          onSelectStop={setSelectedStop}
+          onSelectStop={(stop) =>
+            setStopsState((prev) => ({
+              ...prev,
+              vehicleId: selectedVehicleId,
+              selected: stop,
+            }))
+          }
           loadingStops={loadingStops}
           isPickingPin={isPickingPin}
           onTogglePickPin={() => setIsPickingPin((v) => !v)}
@@ -253,6 +368,11 @@ export default function MapPage() {
           onDispatchNav={handleDispatchNav}
           onOpenCallModal={() => setShowCallModal(true)}
           onOpenVideoModal={() => setShowVideoModal(true)}
+          cabinStatus={cabinStatus}
+          loadingCabin={loadingCabin}
+          busyCabinAction={busyCabinAction}
+          onRefreshCabin={handleRefreshCabin}
+          onSendCabinAction={handleSendCabinAction}
         />
       </div>
 
@@ -265,6 +385,8 @@ export default function MapPage() {
         isOpen={showCallModal}
         onClose={() => setShowCallModal(false)}
         vehicle={selectedVehicle}
+        busyCabinAction={busyCabinAction}
+        onSendCabinAction={handleSendCabinAction}
       />
     </div>
   );

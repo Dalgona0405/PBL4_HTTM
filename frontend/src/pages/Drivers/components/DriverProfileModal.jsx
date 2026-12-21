@@ -5,6 +5,7 @@ import {
   Clock,
   HeartPulse,
   History,
+  Minus,
   UserCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -161,7 +162,9 @@ export default function DriverProfileModal({ isOpen, onClose, driver }) {
               </div>
             ) : (
               scoreLogs.map((log) => {
-                const isDeduction = log.so_diem_thay_doi < 0;
+                const diff = Number(log.so_diem_thay_doi ?? 0);
+                const isDeduction = diff < 0;
+                const isZeroCapped = diff === 0;
                 return (
                   <div
                     key={log.id}
@@ -172,11 +175,15 @@ export default function DriverProfileModal({ isOpen, onClose, driver }) {
                         className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
                           isDeduction
                             ? "border-alert-danger/40 bg-alert-danger/15 text-alert-danger"
-                            : "border-alert-safe/40 bg-alert-safe/15 text-alert-safe"
+                            : isZeroCapped
+                              ? "border-alert-warning/40 bg-alert-warning/15 text-alert-warning"
+                              : "border-alert-safe/40 bg-alert-safe/15 text-alert-safe"
                         }`}
                       >
                         {isDeduction ? (
                           <ArrowDownRight className="h-4 w-4" />
+                        ) : isZeroCapped ? (
+                          <Minus className="h-4 w-4" />
                         ) : (
                           <ArrowUpRight className="h-4 w-4" />
                         )}
@@ -186,8 +193,10 @@ export default function DriverProfileModal({ isOpen, onClose, driver }) {
                           {log.ly_do}
                         </p>
                         <p className="text-brand-text-subtle text-[10px]">
-                          {formatFullDateTime(log.created_at)} • Chuyến #
-                          {log.trip_id || "501"}
+                          {formatFullDateTime(log.created_at)}
+                          {log.trip_id
+                            ? ` • Chuyến #${log.trip_id}`
+                            : " • Điều chỉnh hệ thống"}
                         </p>
                       </div>
                     </div>
@@ -195,12 +204,18 @@ export default function DriverProfileModal({ isOpen, onClose, driver }) {
                     <div className="text-right">
                       <span
                         className={`text-sm font-black ${
-                          isDeduction ? "text-alert-danger" : "text-alert-safe"
+                          isDeduction
+                            ? "text-alert-danger"
+                            : isZeroCapped
+                              ? "text-alert-warning"
+                              : "text-alert-safe"
                         }`}
                       >
-                        {log.so_diem_thay_doi > 0
-                          ? `+${log.so_diem_thay_doi}`
-                          : log.so_diem_thay_doi}
+                        {isZeroCapped
+                          ? "0đ (Áp trần)"
+                          : diff > 0
+                            ? `+${diff}`
+                            : diff}
                       </span>
                       <p className="text-brand-text-subtle text-[10px]">
                         {log.diem_truoc} &rarr; <b>{log.diem_sau}</b>

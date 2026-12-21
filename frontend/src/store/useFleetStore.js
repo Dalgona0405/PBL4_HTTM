@@ -55,9 +55,10 @@ export const useFleetStore = create((set, get) => ({
           108.2022 + (index === 0 ? -0.012 : index * 0.015 - 0.02),
         currentSpeed: parseInt(item.speed, 10) || 0,
         currentCo2:
-          item.co2_ppm ||
-          parseInt(String(item.co2 || "450").replace(/,/g, ""), 10) ||
-          450,
+          item.co2_ppm ??
+          (item.co2 && item.co2 !== "--"
+            ? parseInt(String(item.co2).replace(/,/g, ""), 10) || null
+            : null),
         countdownActive: Boolean(item.countdownActive),
         restDeadlineAt: item.restDeadlineAt || null,
         remainingSeconds: item.countdownSeconds ?? null,

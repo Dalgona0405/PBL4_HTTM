@@ -163,8 +163,7 @@ export default function AdminAiConfigPage() {
                 className="accent-brand-primary w-full cursor-pointer"
               />
               <p className="text-brand-text-subtle mt-1 text-[11px]">
-                YOLO26 phát hiện `eye_closed` liên tục vượt ngưỡng sẽ hú còi và
-                cắt clip 10s.
+                YOLO + BlazeFace phát hiện <code className="text-brand-blue-sky">eye_closed</code> liên tục vượt ngưỡng sẽ phát còi và gửi clip 10s.
               </p>
             </div>
 
@@ -218,7 +217,7 @@ export default function AdminAiConfigPage() {
           </div>
 
           <div className="border-brand-border-dark mt-6 border-t pt-3 text-[11px] text-emerald-400">
-            ✓ Lưu trực tiếp vào `system_configs` (PostgreSQL) &amp; áp dụng ngay cho Backend
+            ✓ Lưu trực tiếp vào cơ sở dữ liệu (PostgreSQL) &amp; áp dụng ngay cho Backend
           </div>
         </div>
 
@@ -311,14 +310,14 @@ export default function AdminAiConfigPage() {
                 </div>
               </div>
               <p className="text-brand-text-subtle text-[10px]">
-                * Nếu Face Embedding phát hiện `nghi_ngo_sai_nguoi = true`, bắt
-                buộc chuyển duyệt tay.
+                * Nếu xác thực khuôn mặt nghi ngờ sai tài xế, hệ thống bắt buộc
+                chuyển duyệt thủ công.
               </p>
             </div>
           </div>
 
           <div className="border-brand-border-dark text-brand-blue-sky mt-6 border-t pt-3 text-[11px]">
-            ✓ Mô hình đang chạy: Pi 4 Edge YOLO + Server Tier-2 MediaPipe HD
+            ✓ Mô hình đang chạy: Pi 4 Edge AI (YOLO + BlazeFace) + Server AI Hậu kiểm đa khung hình
           </div>
         </div>
 
@@ -334,7 +333,7 @@ export default function AdminAiConfigPage() {
                   3. Trần Trừ Điểm & Thời hạn SLA
                 </h2>
                 <p className="text-brand-text-muted text-[11px]">
-                  Bảo vệ sổ cái (`SELECT FOR UPDATE`) & quyền khiếu nại
+                  Bảo vệ sổ cái điểm uy tín (khóa giao dịch) &amp; quyền khiếu nại
                 </p>
               </div>
             </div>
@@ -398,16 +397,15 @@ export default function AdminAiConfigPage() {
                 <span>Mốc chế tài tự động:</span>
               </div>
               <p className="text-brand-text-muted text-[11px] leading-relaxed">
-                • <b>&le; 65 điểm (`WARNING_YELLOW`):</b> Giảm 30% tần suất ca
-                đêm.
-                <br />• <b>&le; 20 điểm (`SUSPENDED_RED`):</b> Khóa cứng
-                (`HARD_BLOCK`) mọi ca mới & gửi email khẩn qua `Nodemailer`.
+                • <b>&le; 65 điểm (Cảnh cáo Vàng):</b> Giảm 30% tần suất ca đêm.
+                <br />• <b>&le; 20 điểm (Đình chỉ Đỏ):</b> Khóa cứng mọi ca mới
+                &amp; gửi email khẩn tự động qua SMTP.
               </p>
             </div>
           </div>
 
           <div className="border-brand-border-dark text-brand-text-muted mt-6 border-t pt-3 text-[11px]">
-            ✓ Mọi thay đổi tham số đều tự động lưu vết vào bảng `audit_logs`
+            ✓ Mọi thay đổi tham số đều tự động lưu vết vào Nhật ký kiểm toán (Audit Log)
           </div>
         </div>
       </form>

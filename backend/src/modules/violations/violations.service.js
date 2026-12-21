@@ -42,6 +42,7 @@ export const enrichViolationRecord = (v) => {
 		nguon_quyet_dinh: v.nguonQuyetDinh || 'AI',
 		ghi_chu_duyet: v.ghiChuDuyet,
 		ai_confidence_score: v.aiConfidenceScore,
+		mo_ta: v.moTa || null,
 		thoi_gian_chot_vi_pham: v.thoiGianChotViPham,
 		thoi_gian_vi_pham: v.thoiGianViPham,
 		driver_id: v.driverId,

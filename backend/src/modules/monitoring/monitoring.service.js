@@ -124,7 +124,7 @@ export const getPriorityFleet = async () => {
 		const speed =
 			isOnTrip && latestLog?.tocDo != null ? Math.round(latestLog.tocDo) : 0;
 		const co2 =
-			latestLog?.co2Level != null ? Math.round(latestLog.co2Level) : 450;
+			latestLog?.co2Level != null ? Math.round(latestLog.co2Level) : null;
 
 		const lat =
 			latestLog?.viDo || 16.0544 + (idx === 0 ? 0.015 : idx * 0.018 - 0.025);
@@ -173,12 +173,14 @@ export const getPriorityFleet = async () => {
 			driver: driverDisplayName,
 			driver_name: driverDisplayName,
 			driverCode: driver?.userId ? `TX-010${driver.userId}` : 'CHƯA GÁN',
-			experience: `${3 + (driver?.userId || idx)} năm`,
+			driverPhone: driver?.user?.sdt || null,
+			ma_thiet_bi: v.iotDevice?.maThietBi || null,
+			licenseClass: driver?.hangBangLai || 'FC',
 			score: driver?.uyTin ?? 100,
 			diem_uy_tin: driver?.uyTin ?? 100,
 			route: routeObj?.tenTuyen || 'Đang đỗ tại bãi tập kết Đà Nẵng',
 			speed: `${speed} km/h`,
-			co2: `${co2.toLocaleString()} ppm`,
+			co2: co2 != null ? `${co2.toLocaleString()} ppm` : '--',
 			co2_ppm: co2,
 			lat,
 			lng,
@@ -235,53 +237,111 @@ export const getMonitoringStats = async () => {
 	const startOfDay = new Date();
 	startOfDay.setHours(0, 0, 0, 0);
 
-	const [vehicles, activeVehicles, microsleepAlerts, fatigueWarnings] =
-		await Promise.all([
-			prisma.vehicle.count({ where: { trangThai: { not: 'MAINTENANCE' } } }),
-			prisma.vehicle.count({
+	const nonMaintenanceVehicles = await prisma.vehicle.findMany({
+		where: { trangThai: { not: 'MAINTENANCE' } },
+		include: {
+			iotDevice: {
+				include: {
+					logs: {
+						take: 1,
+						orderBy: { thoiGianGhiNhan: 'desc' },
+					},
+				},
+			},
+			trips: {
 				where: {
 					OR: [
-						{ trangThai: 'IN_USE' },
+						{ trangThai: { in: ['IN_PROGRESS', 'RESTING'] } },
 						{
-							trips: {
-								some: { trangThai: { in: ['IN_PROGRESS', 'RESTING'] } },
+							violations: {
+								some: {
+									thoiGianViPham: { gte: startOfDay },
+									trangThai: {
+										in: [
+											'CONFIRMED',
+											'MANUALLY_CONFIRMED',
+											'PENDING_MANUAL_REVIEW',
+										],
+									},
+								},
 							},
 						},
 					],
 				},
-			}),
-			prisma.violation.count({
-				where: {
-					loaiViPham: { in: ['MICROSLEEP', 'BUON_NGU'] },
-					trangThai: {
-						in: ['CONFIRMED', 'MANUALLY_CONFIRMED', 'PENDING_MANUAL_REVIEW'],
+				include: {
+					violations: {
+						where: {
+							thoiGianViPham: { gte: startOfDay },
+							trangThai: {
+								in: [
+									'CONFIRMED',
+									'MANUALLY_CONFIRMED',
+									'PENDING_MANUAL_REVIEW',
+								],
+							},
+						},
+						select: { loaiViPham: true },
 					},
-					thoiGianViPham: { gte: startOfDay },
 				},
-			}),
-			prisma.violation.count({
-				where: {
-					loaiViPham: {
-						in: [
-							'YAWNING_FATIGUE',
-							'HIGH_CO2',
-							'PHONE_DISTRACTION',
-							'DEVICE_TAMPERING',
-						],
-					},
-					trangThai: {
-						in: ['CONFIRMED', 'MANUALLY_CONFIRMED', 'PENDING_MANUAL_REVIEW'],
-					},
-					thoiGianViPham: { gte: startOfDay },
-				},
-			}),
-		]);
+			},
+		},
+	});
+
+	let activeVehicles = 0;
+	const microsleepVehicleIds = new Set();
+	const fatigueVehicleIds = new Set();
+	const alertedVehicleIds = new Set();
+
+	for (const v of nonMaintenanceVehicles) {
+		const isVehicleActive =
+			v.trangThai === 'IN_USE' ||
+			v.trips.some((t) => ['IN_PROGRESS', 'RESTING'].includes(t.trangThai));
+		if (isVehicleActive) {
+			activeVehicles += 1;
+		}
+
+		let hasMicrosleep = false;
+		let hasFatigueOrOther = false;
+		for (const trip of v.trips) {
+			for (const vio of trip.violations) {
+				if (['MICROSLEEP', 'BUON_NGU'].includes(vio.loaiViPham)) {
+					hasMicrosleep = true;
+				} else if (
+					[
+						'YAWNING_FATIGUE',
+						'HIGH_CO2',
+						'PHONE_DISTRACTION',
+						'DEVICE_TAMPERING',
+					].includes(vio.loaiViPham)
+				) {
+					hasFatigueOrOther = true;
+				}
+			}
+		}
+
+		const latestCo2 = v.iotDevice?.logs?.[0]?.co2Level;
+		if (latestCo2 != null && latestCo2 > 1100) {
+			hasFatigueOrOther = true;
+		}
+
+		if (hasMicrosleep) {
+			microsleepVehicleIds.add(v.id);
+			alertedVehicleIds.add(v.id);
+		}
+		if (hasFatigueOrOther) {
+			fatigueVehicleIds.add(v.id);
+			alertedVehicleIds.add(v.id);
+		}
+	}
 
 	return {
 		activeVehicles,
-		microsleepAlerts,
-		fatigueWarnings,
-		normalVehicles: Math.max(0, vehicles - microsleepAlerts),
+		microsleepAlerts: microsleepVehicleIds.size,
+		fatigueWarnings: fatigueVehicleIds.size,
+		normalVehicles: Math.max(
+			0,
+			nonMaintenanceVehicles.length - alertedVehicleIds.size,
+		),
 	};
 };
 

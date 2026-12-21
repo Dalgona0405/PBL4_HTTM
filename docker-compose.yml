@@ -49,7 +49,7 @@ services:
       ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
       SERVER_AI_URL: ${SERVER_AI_URL:-http://server-ai:5000}
       SERVER_AI_OPERATOR_TOKEN: ${SERVER_OPERATOR_TOKEN:-pbl4_server_ai_operator_token_2026_dev}
-      SERVER_AI_DEFAULT_VEHICLE_ID: ${SERVER_AI_DEFAULT_VEHICLE_ID:-}
+      SERVER_AI_DEFAULT_VEHICLE_ID: ${SERVER_AI_DEFAULT_VEHICLE_ID:-XE-01}
       SERVER_AI_TIMEOUT_MS: ${SERVER_AI_TIMEOUT_MS:-4000}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
@@ -78,7 +78,7 @@ services:
       SERVER_HTTP_HOST: 0.0.0.0
       SERVER_HTTP_PORT: 5000
       SERVER_UDP_PORT: 5005
-      TIER2_VERIFIER_MODE: ${TIER2_VERIFIER_MODE:-b1}
+      TIER2_VERIFIER_MODE: ${TIER2_VERIFIER_MODE:-auto}
       SERVER_STITCH_MP4: "1"
       PBL4_BACKEND_URL: http://backend:3000
       PBL4_DEVICE_TOKEN: ${IOT_DEVICE_SECRET:-your_iot_device_secret_token}

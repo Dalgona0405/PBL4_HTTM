@@ -65,19 +65,23 @@ export const updateTripStatus = asyncHandler(async (req, res) => {
 		id,
 		'Không có quyền thao tác chuyến xe của tài xế khác.',
 	);
-	const { trangThai, trang_thai } = req.body;
+	const { trangThai, trang_thai, ly_do, reason } = req.body || {};
 	const status = trangThai || trang_thai;
 	if (!status) {
 		throw new BadRequestException(
 			'Vui lòng cung cấp trạng thái mới cho chuyến xe.',
 		);
 	}
-	const trip = await tripsService.updateTripStatus(id, status);
+	const trip = await tripsService.updateTripStatus(id, status, {
+		actor: req.user,
+		reason: ly_do || reason || null,
+	});
 
-	// Bắn Socket.io để Web Dashboard đồng bộ lại danh sách Xe, Tài xế và Bản đồ ngay lập tức
+	// Bắn Socket.io để Web Dashboard và Mobile App đồng bộ ngay lập tức
 	const io = getSocketIO();
 	if (io) {
 		io.emit('violation:updated', { type: 'TRIP_STATUS_CHANGED', trip });
+		io.emit('shift:updated', { type: 'TRIP_STATUS_CHANGED', trip });
 		if (trip.rewardScoreChange) {
 			io.emit('driver:score_changed', trip.rewardScoreChange);
 		}

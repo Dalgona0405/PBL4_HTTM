@@ -28,6 +28,16 @@ const toDateTimeLocal = (isoString) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+const calcShiftDurationHours = (shift) => {
+  if (!shift?.thoi_gian_bat_dau_du_kien || !shift?.thoi_gian_ket_thuc_du_kien) {
+    return 4;
+  }
+  const startMs = new Date(shift.thoi_gian_bat_dau_du_kien).getTime();
+  const endMs = new Date(shift.thoi_gian_ket_thuc_du_kien).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 4;
+  return Math.max(1, Math.round((endMs - startMs) / 3600000)) || 4;
+};
+
 export default function ShiftDetailModal({
   isOpen,
   onClose,
@@ -41,15 +51,28 @@ export default function ShiftDetailModal({
   const [vehicles, setVehicles] = useState([]);
   const [routes, setRoutes] = useState([]);
 
-  const [driverId, setDriverId] = useState("");
-  const [vehicleId, setVehicleId] = useState("");
-  const [routeId, setRouteId] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [durationHours, setDurationHours] = useState(4);
-  const [overrideReason, setOverrideReason] = useState("");
+  const [driverId, setDriverId] = useState(
+    () => shift?.driver_id || shift?.driver?.id || "",
+  );
+  const [vehicleId, setVehicleId] = useState(
+    () => shift?.vehicle_id || shift?.vehicle?.id || "",
+  );
+  const [routeId, setRouteId] = useState(
+    () => shift?.route_id || shift?.route?.id || "",
+  );
+  const [startTime, setStartTime] = useState(() =>
+    toDateTimeLocal(shift?.thoi_gian_bat_dau_du_kien),
+  );
+  const [durationHours, setDurationHours] = useState(() =>
+    calcShiftDurationHours(shift),
+  );
+  const [overrideReason, setOverrideReason] = useState(
+    () => shift?.ly_do_override || "",
+  );
 
   useEffect(() => {
     if (!isOpen || !shift) return;
+    let cancelled = false;
 
     const loadCatalog = async () => {
       const [dList, vList, rList] = await Promise.all([
@@ -57,22 +80,17 @@ export default function ShiftDetailModal({
         dataService.getVehicles(),
         dataService.getRoutes(),
       ]);
-      setDrivers(dList || []);
-      setVehicles(vList || []);
-      setRoutes(rList || []);
+      if (!cancelled) {
+        setDrivers(dList || []);
+        setVehicles(vList || []);
+        setRoutes(rList || []);
+      }
     };
     loadCatalog();
 
-    setDriverId(shift.driver_id || shift.driver?.id || "");
-    setVehicleId(shift.vehicle_id || shift.vehicle?.id || "");
-    setRouteId(shift.route_id || shift.route?.id || "");
-    setStartTime(toDateTimeLocal(shift.thoi_gian_bat_dau_du_kien));
-
-    const startMs = new Date(shift.thoi_gian_bat_dau_du_kien).getTime();
-    const endMs = new Date(shift.thoi_gian_ket_thuc_du_kien).getTime();
-    const calcHours = Math.max(1, Math.round((endMs - startMs) / 3600000));
-    setDurationHours(calcHours || 4);
-    setOverrideReason(shift.ly_do_override || "");
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, shift]);
 
   if (!shift) return null;

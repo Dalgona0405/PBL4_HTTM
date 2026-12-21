@@ -29,7 +29,23 @@ export default function VehiclesPage() {
   };
 
   useEffect(() => {
-    loadVehicles();
+    let cancelled = false;
+    const syncVehicles = async () => {
+      try {
+        const data = await dataService.getVehicles();
+        if (!cancelled) {
+          setVehicles([...(data || [])]);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error("Không thể tải danh sách phương tiện!");
+        }
+      }
+    };
+    syncVehicles();
+    return () => {
+      cancelled = true;
+    };
   }, [storeVehicles]);
 
   const handleToggleMaintenance = async (vehicle) => {

@@ -1,13 +1,27 @@
 import {
+  BellOff,
+  Cpu,
+  Crosshair,
   ExternalLink,
   Gauge,
   MapPin,
   Navigation,
+  PauseCircle,
   PhoneCall,
+  PowerOff,
+  RefreshCw,
   Sparkles,
   Video,
+  VolumeX,
   Wind,
+  Zap,
 } from "lucide-react";
+
+const AI_MODE_ACTIONS = [
+  { key: "AUTO", action: "MODE_AUTO", label: "Tự động", icon: Zap },
+  { key: "PAUSE_30M", action: "MODE_PAUSE_30M", label: "Tạm dừng 30p", icon: PauseCircle },
+  { key: "REST_OFF", action: "MODE_REST_OFF", label: "Nghỉ (Tắt AI)", icon: PowerOff },
+];
 
 export default function VehicleDispatchPanel({
   vehicle,
@@ -22,6 +36,11 @@ export default function VehicleDispatchPanel({
   onDispatchNav,
   onOpenCallModal,
   onOpenVideoModal,
+  cabinStatus = null,
+  loadingCabin = false,
+  busyCabinAction = null,
+  onRefreshCabin,
+  onSendCabinAction,
 }) {
   const plate = vehicle?.bien_so_xe || vehicle?.plate || "---";
   const driverName =
@@ -30,9 +49,26 @@ export default function VehicleDispatchPanel({
     vehicle?.tai_xe_hien_tai ||
     "Tài xế";
   const speed = vehicle?.currentSpeed ?? parseInt(vehicle?.speed, 10) ?? 0;
-  const co2 = vehicle?.currentCo2 ?? vehicle?.co2_ppm ?? 450;
-  const isCo2High = Number(co2) > 1000;
+  const co2 = vehicle?.currentCo2 ?? vehicle?.co2_ppm ?? null;
+  const isCo2High = co2 != null && Number(co2) > 1000;
   const activeDispatch = vehicle?.activeDispatch || null;
+  const serverAiReachable = Boolean(cabinStatus?.server_ai_reachable);
+  const cabinConnected = Boolean(cabinStatus?.connected);
+  const cabinDeviceLabel =
+    cabinStatus?.server_ai_vehicle_id || vehicle?.ma_thiet_bi || "--";
+  const piTemp = cabinStatus?.pi?.cpu_temp_c;
+  const camFps = cabinStatus?.camera?.fps;
+  const monitoringMode = String(
+    cabinStatus?.monitoring?.mode ||
+      cabinStatus?.remote_config?.ai_mode ||
+      "AUTO",
+  ).toUpperCase();
+  const cabinBadge = cabinConnected
+    ? { label: "TRỰC TUYẾN", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" }
+    : serverAiReachable
+      ? { label: "CHỜ PI 4", cls: "bg-amber-500/20 text-amber-300 border-amber-500/40" }
+      : { label: "NGOẠI TUYẾN", cls: "bg-rose-500/20 text-rose-300 border-rose-500/40" };
+  const cabinControlsDisabled = !vehicle || Boolean(busyCabinAction);
 
   const countdownBoxStyle =
     countdownInfo.mode === "EXPIRED"
@@ -104,8 +140,9 @@ export default function VehicleDispatchPanel({
                 {driverName}
               </p>
               <p className="text-brand-text-subtle text-[11px]">
-                Mã: {vehicle?.driverCode || "TX-0102"} • KN:{" "}
-                {vehicle?.experience || "5 năm"}
+                Mã: {vehicle?.driverCode || "TX-0102"} • Bằng:{" "}
+                {vehicle?.licenseClass || "FC"}
+                {vehicle?.driverPhone ? ` • ${vehicle.driverPhone}` : ""}
               </p>
             </div>
           </div>
@@ -152,7 +189,7 @@ export default function VehicleDispatchPanel({
                 isCo2High ? "text-alert-danger" : "text-brand-text-primary"
               }`}
             >
-              {co2} <span className="text-xs font-normal">ppm</span>
+              {co2 != null ? co2 : "--"} <span className="text-xs font-normal">ppm</span>
             </p>
           </div>
         </div>
@@ -169,6 +206,134 @@ export default function VehicleDispatchPanel({
             {vehicle?.alertDesc ||
               "Phương tiện đang trong trạng thái theo dõi an toàn."}
           </p>
+        </div>
+
+        {/* Điều khiển Buồng lái IoT (Quyền Điều phối viên / Admin) */}
+        <div className="border-brand-border-dark bg-brand-dark/55 space-y-2.5 rounded-2xl border p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-brand-text-primary flex items-center gap-1.5 text-[11px] font-bold">
+                <Cpu className="text-brand-blue-sky h-3.5 w-3.5 shrink-0" />
+                Buồng lái IoT (Pi 4 / ESP32)
+              </p>
+              <p className="text-brand-text-subtle mt-0.5 text-[10px]">
+                Mã: {cabinDeviceLabel}
+                {piTemp != null ? ` • CPU ${Math.round(Number(piTemp))}°C` : ""}
+                {camFps != null ? ` • ${camFps} FPS` : ""}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[9px] font-black tracking-wide ${cabinBadge.cls}`}
+              >
+                {cabinBadge.label}
+              </span>
+              {onRefreshCabin && (
+                <button
+                  type="button"
+                  onClick={onRefreshCabin}
+                  disabled={loadingCabin}
+                  title="Làm mới trạng thái buồng lái"
+                  className="border-brand-border bg-brand-surface text-brand-blue-sky cursor-pointer rounded-lg border p-1 transition hover:brightness-110 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${loadingCabin ? "animate-spin" : ""}`}
+                  />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Ghi đè chế độ AI (Chỉ Điều phối / Admin) */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {AI_MODE_ACTIONS.map((m) => {
+              const Icon = m.icon;
+              const isSelected = monitoringMode.includes(m.key);
+              const isBusy = busyCabinAction === m.action;
+              return (
+                <button
+                  key={m.action}
+                  type="button"
+                  disabled={cabinControlsDisabled}
+                  onClick={() =>
+                    onSendCabinAction?.(m.action, {
+                      reason: `Điều phối viên đổi chế độ AI sang ${m.label}`,
+                    })
+                  }
+                  className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10px] font-bold transition disabled:opacity-50 ${
+                    isSelected
+                      ? "border-brand-blue-sky bg-brand-primary-dark text-white"
+                      : "border-brand-border-dark bg-brand-surface/50 text-brand-text-muted hover:border-brand-border hover:text-white"
+                  }`}
+                >
+                  {isBusy ? (
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Icon className="h-3 w-3 shrink-0" />
+                  )}
+                  <span className="truncate">{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Thao tác nhanh phần cứng buồng lái */}
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              disabled={cabinControlsDisabled}
+              onClick={() =>
+                onSendCabinAction?.("MUTE_ALERT", {
+                  reason: "Điều phối viên tắt loa tạm thời từ Web Dashboard",
+                })
+              }
+              className="border-brand-border-dark bg-brand-surface/50 text-brand-text-secondary hover:border-amber-500/50 flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10px] font-bold transition disabled:opacity-50"
+            >
+              {busyCabinAction === "MUTE_ALERT" ? (
+                <RefreshCw className="h-3 w-3 animate-spin text-amber-400" />
+              ) : (
+                <VolumeX className="h-3 w-3 shrink-0 text-amber-400" />
+              )}
+              <span className="truncate">Tắt loa tạm</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={cabinControlsDisabled}
+              onClick={() =>
+                onSendCabinAction?.("DISMISS_DROWSY_ALARM", {
+                  alert_type: "DROWSY",
+                  reason: "Điều phối viên tắt còi buồn ngủ từ Web Dashboard",
+                })
+              }
+              className="border-brand-border-dark bg-brand-surface/50 text-brand-text-secondary hover:border-emerald-500/50 flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10px] font-bold transition disabled:opacity-50"
+            >
+              {busyCabinAction === "DISMISS_DROWSY_ALARM" ? (
+                <RefreshCw className="h-3 w-3 animate-spin text-emerald-400" />
+              ) : (
+                <BellOff className="h-3 w-3 shrink-0 text-emerald-400" />
+              )}
+              <span className="truncate">Tắt còi ngủ</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={cabinControlsDisabled}
+              onClick={() =>
+                onSendCabinAction?.("CALIBRATE_LOCK", {
+                  reason: "Điều phối viên yêu cầu hiệu chuẩn lại Pi 4",
+                })
+              }
+              className="border-brand-border-dark bg-brand-surface/50 text-brand-text-secondary hover:border-sky-500/50 flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10px] font-bold transition disabled:opacity-50"
+            >
+              {busyCabinAction === "CALIBRATE_LOCK" ? (
+                <RefreshCw className="h-3 w-3 animate-spin text-sky-400" />
+              ) : (
+                <Crosshair className="h-3 w-3 shrink-0 text-sky-400" />
+              )}
+              <span className="truncate">Hiệu chuẩn Pi 4</span>
+            </button>
+          </div>
         </div>
 
         {/* Gợi ý tự động điểm dừng gần nhất quanh tọa độ GPS xe */}

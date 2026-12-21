@@ -2,15 +2,12 @@ import {
   BellOff,
   CheckCircle2,
   Cpu,
-  Crosshair,
-  PauseCircle,
-  PowerOff,
+  Lock,
   RefreshCw,
   ShieldAlert,
   VolumeX,
   Wifi,
   WifiOff,
-  Zap,
 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
@@ -27,11 +24,27 @@ import AppButton from "../../components/common/AppButton";
 import AppCard from "../../components/common/AppCard";
 import StatusBadge from "../../components/common/StatusBadge";
 
-const MONITORING_MODES = [
-  { key: "AUTO", action: "MODE_AUTO", label: "Tự động", icon: Zap },
-  { key: "PAUSE_30M", action: "MODE_PAUSE_30M", label: "Tạm dừng 30p", icon: PauseCircle },
-  { key: "REST_OFF", action: "MODE_REST_OFF", label: "Nghỉ (Tắt AI)", icon: PowerOff },
-];
+const MONITORING_MODE_META = {
+  AUTO: {
+    label: "Tự động (AI đang giám sát)",
+    badgeType: "safe",
+  },
+  PAUSE_30M: {
+    label: "Tạm dừng nhắc nhở (30p)",
+    badgeType: "warning",
+  },
+  REST_OFF: {
+    label: "Nghỉ ngơi (Tạm tắt loa)",
+    badgeType: "warning",
+  },
+};
+
+const resolveMonitoringModeMeta = (rawMode) => {
+  const mode = String(rawMode || "AUTO").toUpperCase();
+  if (mode.includes("REST")) return MONITORING_MODE_META.REST_OFF;
+  if (mode.includes("PAUSE")) return MONITORING_MODE_META.PAUSE_30M;
+  return MONITORING_MODE_META.AUTO;
+};
 
 export default function CabinControlCard({
   cabinStatus,
@@ -51,11 +64,11 @@ export default function CabinControlCard({
     cabinStatus?.iot_device?.ma_thiet_bi ||
     "--";
 
-  const monitoringMode = String(
+  const monitoringModeMeta = resolveMonitoringModeMeta(
     cabinStatus?.monitoring?.mode ||
       cabinStatus?.remote_config?.ai_mode ||
       "AUTO",
-  ).toUpperCase();
+  );
 
   const drowsy = cabinStatus?.drowsy_escalation || {};
   const isDrowsyAlarmActive = Boolean(
@@ -203,7 +216,7 @@ export default function CabinControlCard({
 
       {hasActiveVehicle ? (
         <>
-          {/* Hàng nút điều khiển phần cứng nhanh */}
+          {/* Hàng nút điều khiển an toàn nhanh (2 nút) */}
           <View style={styles.quickRow}>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -223,7 +236,7 @@ export default function CabinControlCard({
               ) : (
                 <VolumeX size={18} color={COLORS.alertWarning} />
               )}
-              <Text style={styles.quickBtnText}>Tắt loa (3p)</Text>
+              <Text style={styles.quickBtnText}>Tắt loa tạm (3p)</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -232,7 +245,7 @@ export default function CabinControlCard({
               onPress={() =>
                 executeAction("DISMISS_DROWSY_ALARM", {
                   alert_type: "DROWSY",
-                  reason: "Tắt còi buồn ngủ từ Mobile App",
+                  reason: "Tài xế xác nhận đã tỉnh táo từ Mobile App",
                 })
               }
               style={[
@@ -245,73 +258,29 @@ export default function CabinControlCard({
               ) : (
                 <BellOff size={18} color={COLORS.alertSafe} />
               )}
-              <Text style={styles.quickBtnText}>Tắt còi ngủ</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={controlsDisabled}
-              onPress={() =>
-                executeAction("CALIBRATE_LOCK", {
-                  reason: "Tài xế yêu cầu khóa lại tư thế chuẩn",
-                })
-              }
-              style={[
-                styles.quickBtn,
-                controlsDisabled && styles.disabledBtn,
-              ]}
-            >
-              {busyAction === "CALIBRATE_LOCK" ? (
-                <ActivityIndicator size="small" color={COLORS.brandBlueSky} />
-              ) : (
-                <Crosshair size={18} color={COLORS.brandBlueSky} />
-              )}
-              <Text style={styles.quickBtnText}>Hiệu chuẩn Pi 4</Text>
+              <Text style={styles.quickBtnText}>Tắt còi buồn ngủ</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Chế độ giám sát AI trên Pi 4 */}
-          <Text style={styles.groupLabel}>Chế độ giám sát AI buồng lái</Text>
-          <View style={styles.modeRow}>
-            {MONITORING_MODES.map((m) => {
-              const Icon = m.icon;
-              const isSelected = monitoringMode.includes(m.key);
-              const isBusy = busyAction === m.action;
-              return (
-                <TouchableOpacity
-                  key={m.action}
-                  activeOpacity={0.8}
-                  disabled={controlsDisabled}
-                  onPress={() =>
-                    executeAction(m.action, {
-                      reason: `Đổi chế độ giám sát sang ${m.label}`,
-                    })
-                  }
-                  style={[
-                    styles.modePill,
-                    isSelected && styles.modePillActive,
-                    controlsDisabled && styles.disabledBtn,
-                  ]}
-                >
-                  {isBusy ? (
-                    <ActivityIndicator size="small" color={COLORS.textPrimary} />
-                  ) : (
-                    <Icon
-                      size={14}
-                      color={isSelected ? COLORS.textPrimary : COLORS.textMuted}
-                    />
-                  )}
-                  <Text
-                    style={[
-                      styles.modePillText,
-                      isSelected && styles.modePillTextActive,
-                    ]}
-                  >
-                    {m.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          {/* Chế độ giám sát AI trên Pi 4 (Chỉ đọc — Trung tâm Điều phối quản lý) */}
+          <View style={styles.modeReadOnlyBox}>
+            <View style={styles.modeReadOnlyTop}>
+              <View style={styles.modeReadOnlyTitleWrap}>
+                <Lock size={13} color={COLORS.brandBlueSky} />
+                <Text style={styles.modeReadOnlyTitle}>
+                  Chế độ giám sát AI buồng lái
+                </Text>
+              </View>
+              <StatusBadge
+                label={monitoringModeMeta.label}
+                type={monitoringModeMeta.badgeType}
+              />
+            </View>
+            <Text style={styles.modeReadOnlyNote}>
+              Chế độ giám sát AI do Trung tâm Điều phối quản lý (tự bật lại khi
+              xe chạy ≥ 15 km/h). Mọi thao tác tắt còi đều ghi nhật ký và không
+              dừng ghi nhận vi phạm.
+            </Text>
           </View>
         </>
       ) : (
@@ -430,40 +399,35 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
   },
-  groupLabel: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  modeRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  modePill: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    borderRadius: 12,
+  modeReadOnlyBox: {
     backgroundColor: COLORS.brandDark,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.brandBorder,
+    padding: 11,
+    gap: 6,
   },
-  modePillActive: {
-    backgroundColor: COLORS.brandPrimaryDark,
-    borderColor: COLORS.brandBlueSky,
+  modeReadOnlyTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    flexWrap: "wrap",
   },
-  modePillText: {
-    color: COLORS.textMuted,
+  modeReadOnlyTitleWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  modeReadOnlyTitle: {
+    color: COLORS.textSecondary,
     fontSize: 11,
     fontWeight: "700",
   },
-  modePillTextActive: {
-    color: COLORS.textPrimary,
+  modeReadOnlyNote: {
+    color: COLORS.textMuted,
+    fontSize: 10.5,
+    lineHeight: 15,
   },
   disabledBtn: {
     opacity: 0.48,

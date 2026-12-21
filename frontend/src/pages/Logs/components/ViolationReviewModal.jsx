@@ -41,7 +41,7 @@ export default function ViolationReviewModal({
       icon={ShieldAlert}
       maxWidth="max-w-2xl"
       title={`Thẩm tra Vi phạm IoT #${violation.id} • Xe ${vehiclePlate}`}
-      subtitle={`Tài xế: ${driverName} • Chuyến #${violation.trip_id || "501"}`}
+      subtitle={`Tài xế: ${driverName}${violation.trip_id ? ` • Chuyến #${violation.trip_id}` : ""}`}
       footer={
         <div className="flex w-full items-center justify-between">
           <Button variant="secondary" onClick={onClose}>
@@ -126,8 +126,18 @@ export default function ViolationReviewModal({
             <span className="text-brand-text-subtle text-[11px]">
               Độ tin cậy Edge AI / Server:
             </span>
-            <p className="text-alert-safe mt-0.5 font-bold">
-              {violation.ai_confidence_score
+            <p
+              className={`mt-0.5 font-bold ${
+                violation.ai_confidence_score == null
+                  ? "text-brand-text-muted"
+                  : violation.ai_confidence_score < 0.6
+                    ? "text-alert-danger"
+                    : violation.ai_confidence_score < 0.85
+                      ? "text-alert-warning"
+                      : "text-alert-safe"
+              }`}
+            >
+              {violation.ai_confidence_score != null
                 ? `${(violation.ai_confidence_score * 100).toFixed(0)}% (Hậu kiểm Cloud)`
                 : "Quy tắc Cảm biến"}
             </p>
@@ -141,7 +151,8 @@ export default function ViolationReviewModal({
           </div>
           <p className="text-brand-text-secondary mt-1.5 leading-relaxed">
             {violation.mo_ta ||
-              "Mô hình YOLO26 phát hiện mắt nhắm liên tục > 1.5s và góc nghiêng đầu gục xuống vô lăng. Điểm EAR = 0.14 thấp hơn ngưỡng chuẩn."}
+              violation.moTa ||
+              "Hệ thống Edge AI trên Raspberry Pi 4 đã phát hiện hành vi mất an toàn và ghi nhận bằng chứng từ camera buồng lái."}
           </p>
         </div>
 

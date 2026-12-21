@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 
 const DEFAULT_SERVER_URL =
-  Platform.OS === "web" ? "http://localhost" : "http://192.168.1.100";
+  Platform.OS === "web" ? "http://localhost" : "http://172.20.10.10";
 
 export const API_CONFIG = {
   BASE_URL: `${DEFAULT_SERVER_URL}/api/v1`,
@@ -54,7 +54,7 @@ export const VIOLATION_TYPES = {
   },
   PHONE_DISTRACTION: {
     code: "PHONE_DISTRACTION",
-    label: "Dùng điện thoại",
+    label: "Mất tập trung / Dùng ĐT",
     defaultPenalty: 5,
     color: "#fb923c",
   },

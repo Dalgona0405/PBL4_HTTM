@@ -76,6 +76,12 @@ export const dataService = {
     return await axiosClient.get("/trips");
   },
 
+  async completeTrip(tripId, reason = "") {
+    return await axiosClient.post(`/trips/${tripId}/complete`, {
+      ly_do: reason,
+    });
+  },
+
   // 5. THẨM ĐỊNH VI PHẠM AI
   async getViolations(params = {}) {
     return await axiosClient.get("/violations", { params });
@@ -114,6 +120,14 @@ export const dataService = {
 
   async dispatchVehicleToRestStop(payload) {
     return await axiosClient.post("/monitoring/dispatch-rest-stop", payload);
+  },
+
+  async getCabinStatus(params = {}) {
+    return await axiosClient.get("/iot/cabin-status", { params });
+  },
+
+  async sendCabinAction(payload) {
+    return await axiosClient.post("/iot/cabin-action", payload);
   },
 
   // 7. QUẢN TRỊ HỆ THỐNG (ADMIN: CẤU HÌNH AI & AUDIT LOGS)

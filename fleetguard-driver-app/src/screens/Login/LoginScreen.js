@@ -21,7 +21,7 @@ import AppCard from "../../components/common/AppCard";
 import driverDataService from "../../services/driverDataService";
 
 export default function LoginScreen({ onLogin }) {
-  const [username, setUsername] = useState("tx_hoangnam");
+  const [username, setUsername] = useState("tx_minhtuan");
   const [password, setPassword] = useState("password123");
   const [serverUrl, setServerUrl] = useState(driverDataService.getServerUrl());
   const [showServerConfig, setShowServerConfig] = useState(false);
@@ -71,7 +71,7 @@ export default function LoginScreen({ onLogin }) {
           <TextInput
             value={username}
             onChangeText={setUsername}
-            placeholder="VD: tx_hoangnam"
+            placeholder="VD: tx_minhtuan"
             placeholderTextColor={COLORS.textSubtle}
             style={styles.input}
             autoCapitalize="none"

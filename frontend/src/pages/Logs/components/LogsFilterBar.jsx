@@ -43,7 +43,7 @@ export default function LogsFilterBar({
         >
           <option value="ALL">Tất cả loại vi phạm</option>
           <option value="MICROSLEEP">Ngủ gật (Microsleep)</option>
-          <option value="PHONE_DISTRACTION">Dùng điện thoại</option>
+          <option value="PHONE_DISTRACTION">Mất tập trung / Dùng ĐT</option>
           <option value="HIGH_CO2">CO2 buồng lái cao</option>
           <option value="YAWNING_FATIGUE">Ngáp mệt mỏi</option>
           <option value="DEVICE_TAMPERING">Che / Rút cáp thiết bị</option>

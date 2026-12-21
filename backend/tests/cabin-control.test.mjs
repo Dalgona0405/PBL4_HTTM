@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
 	ALLOWED_CABIN_ACTIONS,
+	DRIVER_ALLOWED_CABIN_ACTIONS,
 	createCabinControlService,
 } from '../src/modules/iot/cabinControl.service.js';
 
@@ -110,7 +111,7 @@ const createMockServerAi = () => {
 	};
 };
 
-const createMockDeps = (serverAiUrl) => {
+const createMockDeps = (serverAiUrl, { tripOverrides = {} } = {}) => {
 	const emittedEvents = [];
 	const auditEntries = [];
 
@@ -155,8 +156,10 @@ const createMockDeps = (serverAiUrl) => {
 			driverId: 5,
 			vehicleId: 1,
 			trangThai: 'IN_PROGRESS',
+			thoiGianBatDau: new Date(),
 			vehicle: vehiclesDb[0],
 			route: { id: 1, tenTuyen: 'Đà Nẵng - Huế' },
+			...tripOverrides,
 		},
 	];
 
@@ -265,9 +268,9 @@ const run = async () => {
 			assert.equal(status.trip_id, 101);
 			assert.equal(status.monitoring.mode, 'AUTO');
 			assert.equal(status.calibration.locked, true);
-			assert.deepEqual(status.allowed_actions, ALLOWED_CABIN_ACTIONS);
+			assert.deepEqual(status.allowed_actions, DRIVER_ALLOWED_CABIN_ACTIONS);
 			passed++;
-			console.log('PASS [1/7]: getCabinStatus online & auto XE-01 mapping');
+			console.log('PASS [1/9]: getCabinStatus online & auto XE-01 mapping');
 		}
 
 		// 2. Offline graceful fallback when server_ai is unreachable
@@ -282,7 +285,7 @@ const run = async () => {
 			assert.equal(status.vehicle.id, 1);
 			assert.ok(status.error_message);
 			passed++;
-			console.log('PASS [2/7]: getCabinStatus offline fallback without 500');
+			console.log('PASS [2/9]: getCabinStatus offline fallback without 500');
 		}
 
 		// 3. sendCabinAction forwards action with Bearer token, logs audit, emits socket
@@ -292,7 +295,7 @@ const run = async () => {
 			for (const action of [
 				'MUTE_ALERT',
 				'DISMISS_DROWSY_ALARM',
-				'MODE_PAUSE_30M',
+				'ACK_AWAKE',
 				'CALIBRATE_LOCK',
 			]) {
 				const res = await service.sendCabinAction(
@@ -311,7 +314,7 @@ const run = async () => {
 			assert.equal(emittedEvents.length, 4);
 			assert.equal(emittedEvents[0].event, 'cabin:action');
 			passed++;
-			console.log('PASS [3/7]: sendCabinAction forwards commands, logs audit, emits socket');
+			console.log('PASS [3/9]: sendCabinAction forwards commands, logs audit, emits socket');
 		}
 
 		// 4. Reject invalid action with 400 BadRequestException
@@ -322,7 +325,7 @@ const run = async () => {
 				(err) => err.status === 400 && err.code === 'BAD_REQUEST',
 			);
 			passed++;
-			console.log('PASS [4/7]: invalid cabin action rejected with HTTP 400');
+			console.log('PASS [4/9]: invalid cabin action rejected with HTTP 400');
 		}
 
 		// 5. Ownership guard blocks driver from controlling another vehicle (HTTP 403)
@@ -341,7 +344,7 @@ const run = async () => {
 				(err) => err.status === 403 && err.code === 'FORBIDDEN',
 			);
 			passed++;
-			console.log('PASS [5/7]: ownership guard blocks cross-vehicle access with HTTP 403');
+			console.log('PASS [5/9]: ownership guard blocks cross-vehicle access with HTTP 403');
 		}
 
 		// 6. SOS succeeds with audit & socket broadcasts even when server_ai offline and no active trip
@@ -365,10 +368,10 @@ const run = async () => {
 			assert.ok(eventNames.includes('cabin:sos'));
 			assert.ok(eventNames.includes('notification:sos'));
 			passed++;
-			console.log('PASS [6/7]: SOS broadcasts emergency alert & logs audit even offline');
+			console.log('PASS [6/9]: SOS broadcasts emergency alert & logs audit even offline');
 		}
 
-		// 7. ADMIN/DISPATCHER can inspect and control any specified vehicleId
+		// 7. ADMIN/DISPATCHER can inspect and control any specified vehicleId (including AI modes)
 		{
 			mockServer.setVehicles([
 				{ vehicle_id: 'IOT-DN-01', status: 'ONLINE' },
@@ -378,17 +381,80 @@ const run = async () => {
 			const status = await service.getCabinStatus(adminUser, { vehicleId: '2' });
 			assert.equal(status.vehicle.id, 2);
 			assert.equal(status.server_ai_vehicle_id, 'IOT-DN-02');
-			const actionRes = await service.sendCabinAction(adminUser, {
-				vehicleId: '2',
-				action: 'MODE_AUTO',
-			});
-			assert.equal(actionRes.delivered, true);
-			assert.equal(actionRes.server_ai_vehicle_id, 'IOT-DN-02');
+			assert.deepEqual(status.allowed_actions, ALLOWED_CABIN_ACTIONS);
+			for (const modeAction of ['MODE_PAUSE_30M', 'MODE_AUTO']) {
+				const actionRes = await service.sendCabinAction(adminUser, {
+					vehicleId: '2',
+					action: modeAction,
+				});
+				assert.equal(actionRes.delivered, true);
+				assert.equal(actionRes.server_ai_vehicle_id, 'IOT-DN-02');
+			}
 			passed++;
-			console.log('PASS [7/7]: ADMIN controls target vehicleId=2 cleanly');
+			console.log('PASS [7/9]: ADMIN controls target vehicleId=2 cleanly');
 		}
 
-		console.log(`ALL_CABIN_CONTROL_TESTS_PASS: ${passed}/7 scenarios OK`);
+		// 8. RBAC blocks DRIVER from changing AI monitoring modes (HTTP 403)
+		{
+			mockServer.receivedActions.length = 0;
+			const { service, auditEntries } = createMockDeps(baseUrl);
+			for (const forbiddenAction of [
+				'MODE_AUTO',
+				'MODE_PAUSE_30M',
+				'MODE_REST_OFF',
+			]) {
+				await assert.rejects(
+					() =>
+						service.sendCabinAction(driverWithTrip, {
+							action: forbiddenAction,
+						}),
+					(err) => err.status === 403 && err.code === 'FORBIDDEN',
+				);
+			}
+			assert.equal(mockServer.receivedActions.length, 0);
+			assert.equal(auditEntries.length, 0);
+			passed++;
+			console.log('PASS [8/9]: DRIVER blocked from changing AI monitoring modes (403)');
+		}
+
+		// 9. CALIBRATE_LOCK blocked mid-trip (>5m) for DRIVER, allowed on RESTING or for ADMIN
+		{
+			const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
+			const { service: activeService } = createMockDeps(baseUrl, {
+				tripOverrides: {
+					trangThai: 'IN_PROGRESS',
+					thoiGianBatDau: fifteenMinutesAgo,
+				},
+			});
+			await assert.rejects(
+				() =>
+					activeService.sendCabinAction(driverWithTrip, {
+						action: 'CALIBRATE_LOCK',
+					}),
+				(err) => err.status === 403 && err.code === 'FORBIDDEN',
+			);
+
+			const adminCalib = await activeService.sendCabinAction(adminUser, {
+				vehicleId: '1',
+				action: 'CALIBRATE_LOCK',
+			});
+			assert.equal(adminCalib.delivered, true);
+
+			const { service: restingService } = createMockDeps(baseUrl, {
+				tripOverrides: {
+					trangThai: 'RESTING',
+					thoiGianBatDau: fifteenMinutesAgo,
+				},
+			});
+			const restCalib = await restingService.sendCabinAction(driverWithTrip, {
+				action: 'CALIBRATE_LOCK',
+			});
+			assert.equal(restCalib.delivered, true);
+			passed++;
+			console.log('PASS [9/9]: mid-trip CALIBRATE_LOCK guarded for DRIVER, allowed when RESTING/ADMIN');
+		}
+
+		console.log(`ALL_CABIN_CONTROL_TESTS_PASS: ${passed}/9 scenarios OK`);
 	} finally {
 		await mockServer.close();
 	}

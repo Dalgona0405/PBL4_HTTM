@@ -6,6 +6,7 @@
 		"test": "jest",
 		"test:e2e": "node tests/business-logic.e2e.mjs",
 		"demo:sim": "node scripts/simulate-edge-demo.mjs",
+		"seed:demo": "node seed-demo.js",
 		"dev": "nodemon src/server.js",
 		"start": "node src/server.js"
 	},

@@ -22,7 +22,17 @@ export default function DriversPage() {
   };
 
   useEffect(() => {
-    fetchDrivers();
+    let cancelled = false;
+    const loadInitialDrivers = async () => {
+      const data = await dataService.getDrivers();
+      if (!cancelled) {
+        setDrivers([...data]);
+      }
+    };
+    loadInitialDrivers();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleToggleDriverStatus = async (driver) => {

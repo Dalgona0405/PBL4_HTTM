@@ -35,7 +35,7 @@ const BADGE_CONFIG = {
     pingColor: "bg-alert-danger",
   },
   PHONE_DISTRACTION: {
-    label: "Dùng điện thoại",
+    label: "Mất tập trung / Dùng ĐT",
     style: "border-alert-warning/40 bg-alert-warning/15 text-alert-warning",
     icon: PhoneCall,
   },
